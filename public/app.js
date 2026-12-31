@@ -1,14 +1,13 @@
 import { SCENARIOS } from './scenarios.js';
+import { initializeResearch } from './research-ui.js';
 import { DEFAULT_POSITIONS, STRESS_PRESETS, stressPortfolio, suggestedPreset } from './stress.js';
 
 const $ = (id) => document.getElementById(id);
 const scenarios = new Map(Object.entries(SCENARIOS));
 const states = new Map();
 let scenarioId = scenarios.keys().next().value;
-let view = 'explore';
-let liveResearch = false;
-let researchRequest;
-let liveRuns = 0;
+let view = 'research';
+let researchWorkspace;
 let payoff;
 let graphInstance;
 let appliedShock = '';
@@ -44,9 +43,8 @@ function activeState(scenario) {
 
 function setView(next) {
   view = next;
-  $('explore-view').hidden = view !== 'explore';
-  $('stress-view').hidden = view !== 'stress';
-  for (const name of ['explore', 'stress']) {
+  for (const name of ['research', 'explore', 'stress']) {
+    $(`${name}-view`).hidden = view !== name;
     const tab = $(`${name}-tab`);
     tab.classList.toggle('active', view === name);
     if (view === name) tab.setAttribute('aria-current', 'page');
@@ -55,15 +53,17 @@ function setView(next) {
   if (view === 'stress') {
     renderStressReference();
     updateStress();
-  } else {
+  } else if (view === 'explore') {
     drawGraph();
+  } else {
+    researchWorkspace?.open();
   }
 }
 
 function renderPicker() {
   $('scenario-picker').innerHTML = [...scenarios].map(([id, scenario]) => `
     <button type="button" class="scenario-choice ${id === scenarioId ? 'chosen' : ''}" data-scenario="${escape(id)}" aria-pressed="${id === scenarioId}">
-      <span class="scenario-icon ${id === 'studio' ? 'studio-icon' : ''}" aria-hidden="true">${id === 'fifa' ? '◎' : id === 'studio' ? '▥' : '⌘'}</span>
+      <span class="scenario-icon ${id === 'rates' ? 'secondary-scenario-icon' : ''}" aria-hidden="true">${id === 'hormuz' ? '≈' : id === 'rates' ? '↘' : '⌘'}</span>
       <span class="scenario-text"><strong>${escape(scenario.title)}</strong><small>${escape(scenario.subtitle || 'Live research')}</small></span>
       <span class="choice-arrow" aria-hidden="true">${id === scenarioId ? '●' : '↗'}</span>
     </button>`).join('');
@@ -124,6 +124,11 @@ function renderScenario() {
   const headings = { event: 'EVENT A', mechanism: 'MECHANISMS', outcome: 'OUTCOMES' };
   const symbols = { event: 'ϟ', mechanism: '◇', outcome: '↗' };
   $('scenario-content').innerHTML = `
+    ${scenario.assessment ? `<section class="panel scenario-assessment" aria-label="Reference assessment">
+      <div><p class="eyebrow">REFERENCE ASSESSMENT</p><span>${escape(scenario.assessment.verdict)}</span></div>
+      <p>${escape(scenario.assessment.summary)}</p>
+      ${scenario.assessment.openQuestions?.length ? `<details><summary>Unresolved questions</summary><ul>${scenario.assessment.openQuestions.map((question) => `<li>${escape(question)}</li>`).join('')}</ul></details>` : ''}
+    </section>` : ''}
     <div class="explorer-grid">
       <section class="panel graph-panel" aria-labelledby="graph-heading">
         <header class="panel-header">
@@ -293,11 +298,11 @@ function updateStress() {
   const limit = payoff.lossPct > budget ? `${budget}% loss limit exceeded` : `Within ${budget}% loss limit`;
   const metrics = [
     ['Net P&L', signedMoney(payoff.pnl), `${percent}% ${payoff.pnl < 0 ? 'loss' : 'of portfolio value'}`, payoff.pnl < 0 ? 'negative' : payoff.pnl > 0 ? 'positive' : ''],
-    ['Hedge P&L', signedMoney(payoff.hedgePnl), 'NFLX put position', payoff.hedgePnl < 0 ? 'negative' : 'positive'],
+    ['Hedge P&L', signedMoney(payoff.hedgePnl), 'Protective put position', payoff.hedgePnl < 0 ? 'negative' : 'positive'],
     ['Liquidity cost', money(payoff.liquidityCost), `${payoff.spreadMultiplier.toFixed(1)}× modeled spread`, ''],
   ];
   $('metrics').innerHTML = metrics.map(([label, value, detail, tone]) => `<div class="metric"><span>${escape(label)}</span><strong class="${tone}">${escape(value)}</strong><small>${escape(detail)}</small></div>`).join('');
-  $('stress-conditions').textContent = `NFLX ${payoff.stockShockPct.toFixed(1)}% · Volatility +${payoff.volShock.toFixed(1)} pts · ${limit}`;
+  $('stress-conditions').textContent = `Equity ${payoff.stockShockPct.toFixed(1)}% · Volatility +${payoff.volShock.toFixed(1)} pts · ${limit}`;
   $('stress-conditions').classList.toggle('negative', payoff.lossPct > budget);
   $('stress-assumptions').innerHTML = payoff.assumptions.map((assumption) => `<li>${escape(assumption)}</li>`).join('');
   $('payoff-chart').setAttribute('aria-label', `Payoff by shock severity. Severity ${severity}: portfolio ${signedMoney(payoff.pnl)}, hedge ${signedMoney(payoff.hedgePnl)}, liquidity cost ${money(payoff.liquidityCost)}.`);
@@ -366,41 +371,6 @@ function initializeStress() {
   });
 }
 
-function showResearchStatus(message, error = false) {
-  $('research-status').textContent = message;
-  $('research-status').classList.toggle('error', error);
-}
-
-async function runResearch(event) {
-  event.preventDefault();
-  if (!liveResearch || researchRequest) return;
-  const request = new AbortController();
-  researchRequest = request;
-  $('run-research').disabled = true;
-  showResearchStatus('Research teams are exploring paths and checking sources. This can take a few minutes.');
-  try {
-    const response = await fetch('/api/research', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: request.signal,
-      body: JSON.stringify({ event: $('research-event').value, outcome: $('research-outcome').value }),
-    });
-    const { scenario, error } = await response.json();
-    if (!response.ok) throw new Error(error || 'Research failed.');
-    if (request.signal.aborted) return;
-    scenarioId = `live-${++liveRuns}`;
-    scenarios.set(scenarioId, scenario);
-    renderPicker();
-    renderScenario();
-    setView('explore');
-    $('research-dialog').close();
-    $('research-form').reset();
-  } catch (error) {
-    if (!request.signal.aborted) showResearchStatus(error.message, true);
-  } finally {
-    if (researchRequest === request) researchRequest = undefined;
-    $('run-research').disabled = !liveResearch || Boolean(researchRequest);
-  }
-}
-
 $('scenario-picker').addEventListener('click', (event) => {
   const button = event.target.closest('[data-scenario]');
   if (!button) return;
@@ -448,27 +418,28 @@ $('scenario-content').addEventListener('change', (event) => {
 
 $('explore-tab').addEventListener('click', () => setView('explore'));
 $('stress-tab').addEventListener('click', () => setView('stress'));
+$('research-tab').addEventListener('click', () => setView('research'));
 $('new-research').addEventListener('click', () => {
-  showResearchStatus(liveResearch ? '' : 'Live research requires OPENAI_API_KEY on the local server. The sample scenarios are available now.');
-  $('run-research').disabled = !liveResearch;
-  $('research-dialog').showModal();
+  setView('research');
+  $('briefing-event').focus();
 });
-for (const id of ['cancel-research', 'close-research']) $(id).addEventListener('click', () => $('research-dialog').close());
-$('research-dialog').addEventListener('close', () => researchRequest?.abort());
-$('research-form').addEventListener('submit', runResearch);
-window.addEventListener('resize', () => { if (view === 'explore') drawGraph(); else drawPayoff(); });
+window.addEventListener('resize', () => { if (view === 'explore') drawGraph(); else if (view === 'stress') drawPayoff(); });
 document.fonts.ready.then(drawGraph);
 
+researchWorkspace = initializeResearch({ onScenario(scenario, run) {
+  scenarioId = 'run-' + run.id;
+  scenarios.set(scenarioId, { ...scenario,
+    subtitle: (run.mode === 'sample' ? 'Illustrative example' : 'Research assessment') + ' · ' + scenario.subtitle });
+  states.delete(scenarioId);
+  renderPicker();
+  renderScenario();
+  setView('explore');
+  $('explore-tab').focus();
+} });
 initializeStress();
 renderPicker();
 renderScenario();
+setView('research');
 fetch('/api/config').then((response) => response.json()).then((config) => {
-  liveResearch = config.liveResearch === true;
-  if (liveResearch) {
-    $('connection').lastChild.textContent = ' Live research configured';
-    if ($('research-dialog').open && !researchRequest) {
-      showResearchStatus('');
-      $('run-research').disabled = false;
-    }
-  }
-}).catch(() => { /* The sample workspace works without a research server. */ });
+  $('connection').lastChild.textContent = config.liveResearch ? ' Live research configured' : ' Example workspace';
+}).catch(() => { /* The example graphs and repricer work without live research. */ });

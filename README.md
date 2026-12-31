@@ -1,24 +1,27 @@
 # Forecast
 
-**Portfolio stress rule.** Black swans and other fat-tail events enter as shocks to portfolio exposures. If a user adds an unforeseen event B while exploring A → C, Forecast keeps A → C as the reference scenario and shows how B affects portfolio P&L, liquidity, and hedge payoffs across shock sizes and durations. The stress analysis can run without an occurrence probability for B.
-
-Forecast is an interactive financial scenario explorer that answers two questions.
-
-1. **Could A plausibly lead to C?** Inspect the proposed mechanism, the evidence for each link, competing explanations, and what would invalidate the thesis.
-2. **Given A, what could I trade on?** Discover downstream outcomes and see the instrument or exposure, time horizon, and observable signals for each candidate.
-
-The UI lets you edit scenario assumptions, compare a branch with its reference, and inspect the evidence behind each link. The portfolio view shows how positions respond to severe shocks, where losses accelerate, and whether the modeled loss crosses a limit you set.
-
-The first test run compares two hypothetical Netflix events: winning FIFA World Cup streaming rights and acquiring NBCUniversal’s studio business. Explore the paths to revenue and NFLX returns for each scenario.
+Forecast investigates whether a starting event A could plausibly lead to an outcome B. It shows the proposed mechanisms, evidence, assumptions, competing explanations, and unresolved questions.
 
 ## Run locally
 
-With Node.js 20 or newer, run `npm start` and open `http://127.0.0.1:3000`. The two sample scenarios, their editable branches, and the portfolio repricer work without an API key.
+Use Node.js 20 or newer. Run `npm start` and open `http://127.0.0.1:3000`.
 
-To generate a new scenario, set `OPENAI_API_KEY` in the server environment and restart. **New research** sends the prompt and an optional target outcome to the OpenAI Responses API and uses web search. The default model is `gpt-5-mini`. Set `OPENAI_MODEL` to override it with a model that supports web search and structured output. Positions and stress calculations stay in the browser.
+The **Research** tab opens an editable briefing: event, outcome, time horizon, and up to three approved questions. **Open illustrative example** demonstrates a hypothetical Strait of Hormuz reopening and lower Brent oil prices without an API key. It uses fixed, labeled contextual evidence and the same saved-run and progress interfaces as live research.
 
-## Try the Netflix scenarios
+For live research, set `OPENAI_API_KEY` in the server environment and restart. The default model is `gpt-5-mini`; `OPENAI_MODEL` can select another model supporting web search and structured output. Merely opening the app does not start provider requests.
 
-1. Open either sample and select an outcome. Inspect the links and sources in the evidence panel.
-2. Choose **Fork scenario** and change an assumption. The branch highlights affected nodes. Switch back to **Reference** to compare.
-3. Open **Portfolio stress** and apply “An unexpected credit freeze.” Adjust severity, duration, or holdings to see how the payoff and liquidity cost change, then return to the original causal paths.
+## Research harness
+
+One scenario owner updates a compact evidence assessment after each approved question. Questions run sequentially with forward, backward, or challenge perspectives. Backward research starts from the outcome independently of the forward findings. Each researcher returns a bounded evidence packet; the owner receives the previous assessment and the new packet, rather than accumulating transcripts.
+
+Each run allows at most three questions and two web-search tool calls per question, with a six-minute research deadline and a 28,000-character limit on each request's active input. The owner can stop early with a stated reason. Findings can support a conditional path, leave it inconclusive, or reject it; an unsupported assessment completes without a fabricated graph. Source references and any graph are validated before display.
+
+Progress and findings stream to the UI. Runs are saved in `.forecast/runs/` (ignored by Git), remain available after a page refresh, and continue when a browser disconnects. **Cancel run** aborts research explicitly. Runs interrupted by a server restart retain their evidence and are marked interrupted; they are not silently restarted.
+
+## Explore the results
+
+Open **Causal paths** to inspect the hypothetical Hormuz and policy-rate examples, or select **View causal graph** in a research run. Select nodes to inspect sources and rival explanations. **Fork scenario** lets you change declared assumptions and compare the qualitative branch effects with the reference; a new research run is needed to reassess the evidence.
+
+**Portfolio stress** reprices an illustrative equity position, protective put, and cash across market shocks. Holdings are current dollar values. The stress model is separate from the causal graph and does not infer a probability for a named event. This version does not estimate event probabilities or price distributions.
+
+Run `npm test` for the harness regression checks. Tests use mocked provider responses and require no API key.

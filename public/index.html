@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/research.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -26,18 +27,21 @@
     <section class="hero" aria-labelledby="title">
       <div>
         <p class="eyebrow"><span class="small-mark" aria-hidden="true">✳</span> FINANCIAL SCENARIOS</p>
-        <h1 id="title">Scenario explorer</h1>
-        <p class="hero-description">Explore what could happen next and inspect the evidence behind each path.</p>
+        <h1 id="title">Does the chain hold?</h1>
+        <p class="hero-description">Research the path from an event to an outcome, one question at a time.</p>
       </div>
       <button type="button" class="button primary" id="new-research"><span aria-hidden="true">＋</span> New research</button>
     </section>
 
     <nav class="workspace-tabs" aria-label="Workspace">
-      <button type="button" class="workspace-tab active" id="explore-tab" aria-controls="explore-view" aria-current="page"><span aria-hidden="true">⌘</span> Scenario explorer</button>
+      <button type="button" class="workspace-tab active" id="research-tab" aria-controls="research-view" aria-current="page"><span aria-hidden="true">✳</span> Research</button>
+      <button type="button" class="workspace-tab" id="explore-tab" aria-controls="explore-view"><span aria-hidden="true">⌘</span> Causal paths</button>
       <button type="button" class="workspace-tab" id="stress-tab" aria-controls="stress-view"><span aria-hidden="true">◈</span> Portfolio stress</button>
     </nav>
 
-    <section id="explore-view" aria-labelledby="explore-tab">
+    <section id="research-view" aria-labelledby="research-tab"></section>
+
+    <section id="explore-view" aria-labelledby="explore-tab" hidden>
       <div class="scenarios" id="scenario-picker" aria-label="Scenarios"></div>
       <div id="scenario-content"></div>
     </section>
@@ -49,7 +53,7 @@
           <div class="panel-padding">
             <p class="eyebrow">STRESS INPUTS</p>
             <h2 id="shock-heading">Portfolio shock</h2>
-            <p class="muted">Apply a hypothetical shock to the sample portfolio.</p>
+            <p class="muted">Apply a hypothetical shock to an illustrative equity portfolio. Holdings are dollar market values; this is separate from the causal assessment.</p>
             <label for="shock-event">Unforeseen event <span class="muted">optional</span></label>
             <form class="shock-event-entry" id="shock-event-form">
               <input id="shock-event" type="text" maxlength="200" placeholder="e.g. An unexpected credit freeze">
@@ -65,8 +69,8 @@
             <input id="duration" type="range" min="1" max="90" value="15">
             <h3 class="positions-heading">Holdings <span>USD</span></h3>
             <div class="holdings">
-              <label for="position-stock">NFLX shares</label><input id="position-stock" type="number" step="100" min="0" inputmode="decimal">
-              <label for="position-put">NFLX puts</label><input id="position-put" type="number" step="100" min="0" inputmode="decimal">
+              <label for="position-stock">Equity exposure</label><input id="position-stock" type="number" step="100" min="0" inputmode="decimal">
+              <label for="position-put">Protective puts</label><input id="position-put" type="number" step="100" min="0" inputmode="decimal">
               <label for="position-cash">Cash</label><input id="position-cash" type="number" step="100" min="0" inputmode="decimal">
             </div>
             <label for="loss-budget" class="budget-label">Loss limit (%)</label><input id="loss-budget" type="number" min="0" max="100" value="10" inputmode="decimal">
@@ -90,17 +94,5 @@
     <footer><span>Forecast</span><span>Conditional scenarios · USD</span></footer>
   </main>
 
-  <dialog id="research-dialog">
-    <form id="research-form">
-      <div class="dialog-title"><h2>New research</h2><button type="button" class="icon-button" id="close-research" aria-label="Close">×</button></div>
-      <label for="research-event">Starting event</label>
-      <textarea id="research-event" name="event" placeholder="Netflix wins FIFA World Cup streaming rights in the UK" required maxlength="600" rows="3"></textarea>
-      <label for="research-outcome">Target outcome <span class="muted">optional</span></label>
-      <textarea id="research-outcome" name="outcome" placeholder="Netflix ad revenue increases during the tournament" maxlength="600" rows="2"></textarea>
-      <p class="control-help">Leave the target outcome blank to discover potential downstream effects.</p>
-      <p id="research-status" class="research-status" role="status"></p>
-      <div class="dialog-actions"><button type="button" class="button secondary" id="cancel-research">Cancel</button><button type="submit" class="button primary" id="run-research">Run research <span aria-hidden="true">↗</span></button></div>
-    </form>
-  </dialog>
 </body>
 </html>
